@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>BioAI - Genomics Assistant</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=DM+Serif+Display:ital@0;1&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+     :root {
+         --bg: #FFFFE3; --sidebar-bg: #FAFAE8; --card-bg: #FFFFFF;
+         --acc: #90D5FF; --acc-d: #4BB8F5; --acc-dp: #0E8FD4;
+         --text: #111820; --text2: #3A4F60; --text3: #7A96A8;
+         --border: rgba(75,184,245,0.22);
+     }
+     * { box-sizing: border-box; margin: 0; padding: 0; }
+     html, body, #app { height: 100vh; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; }
+     #app { display: flex; }
+     
+     @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+     @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+     @keyframes popIn { 0% { opacity: 0; transform: scale(0.92); } 60% { opacity: 1; transform: scale(1.02); } 100% { opacity: 1; transform: scale(1); } }
+     @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
+     @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+     @keyframes borderPulse { 0% { border-color: var(--border); } 50% { border-color: var(--acc-d); box-shadow: 0 0 10px rgba(75,184,245,0.4); } 100% { border-color: var(--border); } }
+     
+     .sidebar { width: 260px; flex-shrink: 0; background: var(--sidebar-bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 20px; z-index: 10; animation: slideIn 0.4s ease-out; }
+     .wordmark { font-family: 'DM Serif Display', serif; font-size: 28px; margin-bottom: 30px; animation: fadeIn 0.8s ease-out; }
+     .wordmark span { color: var(--acc-dp); font-style: italic; }
+     
+     .new-chat { background: var(--card-bg); border: 1px solid var(--border); padding: 10px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; display: flex; align-items: center; gap: 8px; transition: all 0.2s; animation: fadeIn 0.8s ease-out; }
+     .new-chat:hover { border-color: var(--acc-d); transform: translateY(-1px); }
+     
+     .org-pills { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 6px; }
+     .pill { font-size: 11px; padding: 4px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: all 0.2s; }
+     .pill:hover, .pill.active { background: var(--acc); color: var(--text); border-color: var(--acc-d); transform: translateY(-1px); }
+     
+     .conv-label { margin-top: 30px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text3); font-weight: 600; margin-bottom: 10px; }
+     .conv-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+     .conv-item { display: flex; align-items: center; padding: 8px; border-radius: 6px; cursor: pointer; transition: all 0.2s; animation: slideIn 0.3s ease-out forwards; }
+     .conv-item:hover { background: var(--bg); transform: translateX(2px); }
+     .conv-item .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--acc-d); margin-right: 10px; transition: all 0.2s; }
+     .conv-item:hover .dot { transform: scale(1.3); }
+     .conv-item .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--text2); }
+     
+     .sidebar-footer { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text3); }
+     .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+     .status-dot.green { background: #10b981; }
+     .status-dot.pulse { animation: pulse 2s infinite; }
+     
+     .chat-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+     .msgs-wrap { flex: 1; overflow-y: auto; padding: 40px; display: flex; flex-direction: column; gap: 30px; }
+     
+     .welcome-screen { margin: auto; text-align: center; max-width: 600px; animation: fadeUp 0.6s ease-out; }
+     .welcome-title { font-family: 'DM Serif Display', serif; font-size: 48px; margin-bottom: 10px; }
+     .welcome-title span { color: var(--acc-dp); font-style: italic; }
+     .welcome-sub { font-family: 'DM Serif Display', serif; font-size: 18px; color: var(--text2); font-style: italic; margin-bottom: 40px; }
+     .suggestions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+     .suggest-card { background: var(--card-bg); border: 1px solid var(--border); padding: 16px; border-radius: 12px; text-align: left; cursor: pointer; transition: all 0.2s; opacity: 0; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+     .suggest-card:hover { border-color: var(--acc-d); transform: scale(1.02) !important; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+     .suggest-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--acc-dp); font-weight: 600; margin-bottom: 6px; }
+     .suggest-text { font-size: 14px; color: var(--text2); }
+     
+     .msg-row { display: flex; gap: 16px; animation: fadeUp 0.4s ease-out; max-width: 800px; margin: 0 auto; width: 100%; }
+     .msg-avatar { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; flex-shrink: 0; transition: transform 0.2s; }
+     .msg-row:hover .msg-avatar { transform: scale(1.1); }
+     .msg-avatar.user { background: var(--acc); color: var(--text); }
+     .msg-avatar.ai { background: var(--acc-dp); color: white; font-family: 'DM Serif Display', serif; font-size: 18px; }
+     
+     .msg-content { flex: 1; min-width: 0; }
+     .msg-name { font-size: 12px; font-weight: 600; color: var(--text3); margin-bottom: 6px; transition: color 0.2s; }
+     .msg-row:hover .msg-name { color: var(--acc-dp); }
+     .msg-bubble { font-size: 15px; line-height: 1.6; color: var(--text); }
+     .msg-row.ai-row { padding: 20px; background: rgba(144, 213, 255, 0.05); border-radius: 16px; }
+     
+     .msg-bubble p { margin-bottom: 12px; }
+     .msg-bubble p:last-child { margin-bottom: 0; }
+     .msg-bubble code { font-family: 'DM Mono', monospace; background: rgba(144,213,255,0.2); color: var(--acc-dp); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); font-size: 0.9em; }
+     .msg-bubble pre { background: var(--card-bg); border: 1px solid var(--border); padding: 16px; border-radius: 8px; overflow-x: auto; margin: 12px 0; transition: border-color 0.2s; }
+     .msg-bubble pre:hover { border-color: var(--acc-d); }
+     .msg-bubble pre code { background: transparent; padding: 0; border: none; color: var(--text2); }
+     .msg-bubble a { color: var(--acc-dp); text-decoration: none; border-bottom: 1px solid transparent; transition: border-color 0.2s; }
+     .msg-bubble a:hover { border-bottom-color: var(--acc-dp); }
+     .msg-bubble h3, .msg-bubble h4 { font-family: 'DM Serif Display', serif; margin: 16px 0 8px 0; color: var(--text); }
+     .msg-bubble ul, .msg-bubble ol { margin-left: 20px; margin-bottom: 12px; }
+     .msg-bubble blockquote { border-left: 3px solid var(--acc-d); padding-left: 12px; color: var(--text3); font-style: italic; margin: 12px 0; }
+     
+     .ncbi-panel { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; margin-top: 16px; overflow: hidden; animation: popIn 0.4s ease-out forwards; transition: box-shadow 0.2s; }
+     .ncbi-panel:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.04); }
+     .ncbi-header { background: #FCFCF2; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; border-bottom: 1px solid var(--border); }
+     .ncbi-header-title { font-weight: 600; color: var(--acc-dp); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+     .ncbi-body { padding: 16px; font-size: 13px; }
+     .ncbi-body.hidden { display: none; }
+     
+     .seq-preview { font-family: 'DM Mono', monospace; font-size: 11px; word-break: break-all; background: var(--bg); padding: 10px; border-radius: 6px; border: 1px solid var(--border); margin-top: 8px; line-height: 1.5; }
+     .seq-A { color: #16a34a; font-weight: bold; }
+     .seq-T { color: #dc2626; font-weight: bold; }
+     .seq-G { color: #1d4ed8; font-weight: bold; }
+     .seq-C { color: #b45309; font-weight: bold; }
+     
+     .analysis-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 16px; animation: popIn 0.4s ease-out forwards; }
+     .analysis-title { font-family: 'DM Serif Display', serif; font-size: 18px; color: var(--text); position: relative; display: inline-block; margin-bottom: 16px; }
+     .analysis-title::after { content: ''; position: absolute; left: 0; bottom: -2px; height: 2px; width: 100%; background: var(--acc-d); transform-origin: left; animation: grow 0.6s ease-out forwards; }
+     
+     .stat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+     .stat-chip { background: var(--bg); border: 1px solid var(--border); padding: 4px 10px; border-radius: 20px; font-size: 11px; color: var(--text2); display: flex; gap: 6px; }
+     .stat-chip strong { color: var(--acc-dp); }
+     
+     .input-area { flex-shrink: 0; padding: clamp(10px, 2vh, 20px) 40px clamp(15px, 3vh, 30px) 40px; background: linear-gradient(to top, var(--bg) 80%, transparent); position: relative; z-index: 5; }
+     .input-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; transition: all 0.3s; box-shadow: 0 4px 20px rgba(0,0,0,0.02); max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+     .input-card.focused { animation: borderPulse 0.4s ease-out; border-color: var(--acc-d); box-shadow: 0 0 15px rgba(144,213,255,0.15); }
+     
+     textarea { width: 100%; min-height: 48px; max-height: 180px; resize: none; border: none; background: transparent; font-family: 'Outfit', sans-serif; font-size: 15px; color: var(--text); outline: none; padding: 4px; line-height: 1.5; }
+     
+     .toolbar { display: flex; justify-content: space-between; align-items: flex-end; }
+     .hint-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+     .hint-tag { font-size: 10px; padding: 4px 8px; background: var(--sidebar-bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text3); cursor: pointer; transition: all 0.2s; }
+     .hint-tag:hover { background: var(--acc); color: var(--text); transform: translateY(-1px); }
+     
+     .send-btn { width: 33px; height: 33px; border-radius: 8px; background: var(--acc-dp); border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
+     .send-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(14,143,212,0.3); }
+     .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+     
+     .caption { text-align: center; font-size: 11px; color: var(--text3); margin-top: 12px; }
+     
+     .typing-dots { display: flex; gap: 4px; padding: 8px 0; }
+     .dot-t { width: 6px; height: 6px; border-radius: 50%; background: var(--acc-dp); animation: pulse 1s infinite alternate; }
+     .dot-t:nth-child(2) { animation-delay: 0.2s; }
+     .dot-t:nth-child(3) { animation-delay: 0.4s; }
+     
+     .mutation-row { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--sidebar-bg); font-size: 12px; }
+     .mutation-row:last-child { border-bottom: none; }
+     .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; margin-right: 12px; }
+     .badge.sub { background: #fef08a; color: #854d0e; }
+     .badge.ins { background: #bbf7d0; color: #166534; }
+     .badge.del { background: #fecaca; color: #991b1b; }
+     .badge.missense { background: #fbcfe8; color: #9d174d; }
+     .badge.stop { background: #e5e5e5; color: #404040; }
+     .source-chips { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+     .source-chip { font-size: 10px; font-family: 'DM Mono', monospace; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); display: inline-block; cursor: pointer; color: var(--acc-dp); }
+
+     .top-status { position: absolute; top: 0; left: 0; right: 0; background: #ef4444; color: white; text-align: center; font-size: 12px; padding: 4px; z-index: 100; transition: opacity 0.5s; display: none; }
+     .top-status.green { background: #10b981; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="sidebar">
+      <div class="wordmark">Bio<span>AI</span></div>
+      <div class="new-chat" onclick="newChat()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        New Conversation
+      </div>
+      <div class="org-pills">
+        <div class="pill active">All</div>
+        <div class="pill">Drosophila</div>
+        <div class="pill">Mouse</div>
+        <div class="pill">Agrobacterium</div>
+        <div class="pill">Yeast</div>
+        <div class="pill">Xenopus</div>
+      </div>
+      <div class="conv-label">Conversations</div>
+      <div class="conv-list" id="conv-list"></div>
+      <div class="sidebar-footer">
+        <div class="status-dot pulse" id="status-dot"></div>
+        <span id="status-text">Connecting...</span>
+      </div>
+    </div>
+    
+    <div class="chat-main">
+      <div class="top-status" id="top-status"></div>
+      <div class="msgs-wrap" id="msgs-wrap"></div>
+      
+      <div class="input-area">
+        <div class="input-card" id="input-card">
+          <textarea id="prompt" placeholder="Ask about a gene, NCBI accession, or paste DNA..." oninput="autoResize(this)" onkeydown="checkEnter(event)"></textarea>
+          <div class="toolbar">
+            <div class="hint-tags">
+              <div class="hint-tag" onclick="fillHint('Fetch the latest mRNA transcript for ')">mRNA transcript</div>
+              <div class="hint-tag" onclick="fillHint('Translate this DNA: ')">Translate DNA</div>
+              <div class="hint-tag" onclick="fillHint('Fetch accession ')">Fetch accession</div>
+              <div class="hint-tag" onclick="fillHint('Analyze mutations between ATGC and ATCC')">Mutations</div>
+              <div class="hint-tag" onclick="fillHint('Calculate GC content for ')">GC analysis</div>
+            </div>
+            <button class="send-btn" id="send-btn" onclick="sendMessage()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+            </button>
+          </div>
+        </div>
+        <div class="caption">BioAI retrieves live data from the National Center for Biotechnology Information (NCBI). Responses are AI-generated.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://127.0.0.1:8000' : '';
+let convs = [];
+let activeConvId = null;
+
+const renderWelcome = () => {
+    const wrap = document.getElementById('msgs-wrap');
+    wrap.innerHTML = `
+        <div class="welcome-screen">
+          <div class="welcome-title">Bio<span>AI</span></div>
+          <div class="welcome-sub">Drosophila, Mouse, Agrobacterium, Yeast, Xenopus</div>
+          <div class="suggestions">
+            <div class="suggest-card" style="animation-delay: 0.25s" onclick="fillAndSend('Fetch the gene record for BRCA1 in Mouse')">
+              <div class="suggest-label">Gene record</div>
+              <div class="suggest-text">Fetch the gene record for BRCA1</div>
+            </div>
+            <div class="suggest-card" style="animation-delay: 0.32s" onclick="fillAndSend('Translate this DNA: ATGCCCGGGTAA')">
+              <div class="suggest-label">DNA Translation</div>
+              <div class="suggest-text">Translate a short DNA sequence</div>
+            </div>
+            <div class="suggest-card" style="animation-delay: 0.39s" onclick="fillAndSend('Get mRNA transcript for eyeless in Drosophila')">
+              <div class="suggest-label">mRNA Transcript</div>
+              <div class="suggest-text">Fetch mRNA transcripts for eyeless</div>
+            </div>
+            <div class="suggest-card" style="animation-delay: 0.46s" onclick="fillAndSend('Analyze mutations between ATGCGT and ATCCGT')">
+              <div class="suggest-label">Mutation Analysis</div>
+              <div class="suggest-text">Compare two sequences for mutations</div>
+            </div>
+            <div class="suggest-card" style="animation-delay: 0.53s" onclick="fillAndSend('What is the genome overview of yeast?')">
+              <div class="suggest-label">Genome Overview</div>
+              <div class="suggest-text">Yeast genome structure</div>
+            </div>
+            <div class="suggest-card" style="animation-delay: 0.60s" onclick="fillAndSend('Fetch accession NM_001012345')">
+              <div class="suggest-label">NCBI Accession</div>
+              <div class="suggest-text">Retrieve directly by accession ID</div>
+            </div>
+          </div>
+        </div>
+    `;
+};
+
+document.addEventListener("DOMContentLoaded", async () => {
+    renderWelcome();
+    document.getElementById('input-card').addEventListener('focusin', () => document.getElementById('input-card').classList.add('focused'));
+    document.getElementById('input-card').addEventListener('focusout', () => document.getElementById('input-card').classList.remove('focused'));
+    
+    try {
+        let r = await fetch(API_BASE + "/");
+        if (r.ok) {
+            document.getElementById("status-dot").classList.add("green");
+            document.getElementById("status-text").innerText = "Connected";
+            showTopStatus("Connected", "green");
+        } else throw new Error("Failed");
+    } catch(e) {
+        if(e.message.includes('fetch') || e.message.includes('Failed') || e.message.includes('NetworkError')) {
+            document.getElementById("status-dot").classList.remove("pulse");
+            document.getElementById("status-text").innerText = "Offline";
+            showTopStatus("Backend offline. Run python main.py then refresh.", "red");
+        }
+    }
+});
+
+function showTopStatus(msg, color) {
+    let el = document.getElementById("top-status");
+    el.innerText = msg;
+    el.className = "top-status " + color;
+    el.style.display = "block";
+    setTimeout(() => { el.style.opacity = "0"; setTimeout(() => { el.style.display="none"; el.style.opacity="1"; }, 500); }, 3000);
+}
+
+function autoResize(el) {
+    el.style.height = '48px';
+    el.style.height = Math.min(el.scrollHeight, 180) + 'px';
+}
+
+function checkEnter(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function fillHint(txt) {
+    let t = document.getElementById('prompt');
+    t.value = txt; t.focus(); autoResize(t);
+}
+
+function fillAndSend(txt) {
+    fillHint(txt); sendMessage();
+}
+
+function escapeHtml(unsafe) {
+    return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+
+function renderMarkdown(txt) {
+    txt = escapeHtml(txt);
+    txt = txt.replace(/```(\w+)?\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+    txt = txt.replace(/`([^`]+)`/g, '<code>$1</code>');
+    txt = txt.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+    txt = txt.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    txt = txt.replace(/(?:^|\s)\*([^*]{1,80})\*(?=\s|$)/g, ' <em>$1</em>');
+    txt = txt.replace(/^### (.*)$/gm, '<h3>$1</h3>');
+    txt = txt.replace(/^#### (.*)$/gm, '<h4>$1</h4>');
+    txt = txt.replace(/^> (.*)$/gm, '<blockquote>$1</blockquote>');
+    txt = txt.replace(/^- (.*)$/gm, '<ul><li>$1</li></ul>').replace(/<\/ul>\n<ul>/g, '\n');
+    txt = txt.replace(/^\d+\. (.*)$/gm, '<ol><li>$1</li></ol>').replace(/<\/ol>\n<ol>/g, '\n');
+    txt = txt.replace(/---/g, '<hr>');
+    txt = txt.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    txt = txt.split('\n\n').map(p => '<p>' + p.replace(/\n/g, '<br>') + '</p>').join('');
+    return txt;
+}
+
+function colorizeDNA(seq) {
+    return seq.replace(/A/g, '<span class="seq-A">A</span>')
+              .replace(/T/g, '<span class="seq-T">T</span>')
+              .replace(/G/g, '<span class="seq-G">G</span>')
+              .replace(/C/g, '<span class="seq-C">C</span>');
+}
+
+function renderNCBIPanel(data, type) {
+    let inner = '';
+    if (type === 'gene') {
+        inner = `<div><strong>${data.symbol}</strong> - ${data.full_name}</div>
+                 <div style="color:var(--text3);margin-top:4px;">Chr: ${data.chromosome} | Loc: ${data.location}</div>
+                 <div style="margin-top:8px">${data.summary}</div>`;
+        if (data.mrna_records && data.mrna_records.length > 0) {
+            inner += `<div style="margin-top:12px;font-weight:600">Transcripts (${data.mrna_records.length})</div>`;
+            data.mrna_records.forEach(m => {
+                inner += `<div style="margin-top:8px;padding:8px;background:var(--sidebar-bg);border-radius:6px;">
+                            <a href="https://www.ncbi.nlm.nih.gov/nuccore/${m.accession}" target="_blank" rel="noopener">${m.accession}</a>
+                            <span class="badge ${m.mol_type==='mRNA'?'ins':'sub'}">${m.mol_type}</span>
+                            ${m.length}bp | ${m.exon_count} exons
+                            <div class="seq-preview">${colorizeDNA(m.sequence.substring(0, 100))}...</div>
+                          </div>`;
+            });
+        }
+    } else if (type === 'accession') {
+        inner = `<div><a href="https://www.ncbi.nlm.nih.gov/nuccore/${data.accession}" target="_blank" rel="noopener">${data.accession}</a>
+                 <span class="badge sub">${data.mol_type}</span></div>
+                 <div style="color:var(--text3);margin-top:4px;">${data.definition}</div>
+                 <div class="seq-preview">${colorizeDNA(data.sequence.substring(0, 100))}...</div>`;
+    }
+    
+    return `<div class="ncbi-panel">
+              <div class="ncbi-header" onclick="this.nextElementSibling.classList.toggle('hidden')">
+                <div class="ncbi-header-title">NCBI Data / ${type.toUpperCase()}</div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </div>
+              <div class="ncbi-body">${inner}</div>
+            </div>`;
+}
+
+function renderAnalysisCard(data, type) {
+    let inner = '';
+    let title = '';
+    if (type === 'translation') {
+        title = "Translation Result";
+        inner = `<div class="stat-chips">
+                   <div class="stat-chip">Length <strong>${data.dna_length}bp</strong></div>
+                   <div class="stat-chip">GC <strong>${data.gc_content}%</strong></div>
+                   <div class="stat-chip">Protein <strong>${data.protein_length}aa</strong></div>
+                 </div>
+                 <div style="font-size:12px;font-weight:600;margin-bottom:4px">DNA Preview</div>
+                 <div class="seq-preview mb-2">${colorizeDNA(data.sequence)}...</div>
+                 <div style="font-size:12px;font-weight:600;margin-top:12px;margin-bottom:4px">Protein sequence</div>
+                 <div style="font-family:'DM Mono',monospace;color:var(--acc-dp);word-break:break-all;font-size:12px;">${data.protein}</div>`;
+    } else if (type === 'mutation') {
+        title = "Mutation Analysis";
+        inner = `<div class="stat-chips">
+                   <div class="stat-chip">Identity <strong>${data.identity_pct}%</strong></div>
+                   <div class="stat-chip">Total Muts <strong>${data.total_mutations}</strong></div>
+                 </div>`;
+        data.mutations.forEach(m => {
+            inner += `<div class="mutation-row">
+                        <span class="badge ${m.type==='substitution'?'sub':m.type==='insertion'?'ins':'del'}">${m.type}</span>
+                        Pos ${m.pos}: ${m.ref ? m.ref+' &rarr; '+m.alt : m.desc}
+                      </div>`;
+        });
+        if(data.aa_changes && data.aa_changes.length>0){
+            inner += `<div style="font-size:12px;font-weight:600;margin-top:12px;margin-bottom:4px">AA Changes</div>`;
+            data.aa_changes.forEach(m => {
+                inner += `<div class="mutation-row">
+                            <span class="badge ${m.effect==='missense'?'missense':'stop'}">${m.effect.replace('_', ' ')}</span>
+                            Pos ${m.pos}: <span style="color:#dc2626;font-weight:bold">${m.ref}</span> &rarr; <span style="color:#16a34a;font-weight:bold">${m.alt}</span>
+                          </div>`;
+            });
+        }
+    } else if (type === 'gc') {
+        title = "GC Content Analysis";
+        inner = `<div class="stat-chips">
+                   <div class="stat-chip">GC% <strong>${data.gc_pct}%</strong></div>
+                   <div class="stat-chip">A <strong>${data.counts.A}</strong></div>
+                   <div class="stat-chip">T <strong>${data.counts.T}</strong></div>
+                   <div class="stat-chip">G <strong>${data.counts.G}</strong></div>
+                   <div class="stat-chip">C <strong>${data.counts.C}</strong></div>
+                 </div>
+                 <div style="height:6px;background:var(--sidebar-bg);border-radius:3px;margin-top:16px;overflow:hidden">
+                    <div style="height:100%;background:var(--acc-d);width:0%;animation: grow 1s forwards cubic-bezier(0.1, 0.7, 0.1, 1)"></div>
+                 </div>`;
+    }
+    
+    return `<div class="analysis-card">
+              <div class="analysis-title">${title}</div>
+              ${inner}
+            </div>`;
+}
+
+function newChat() {
+    activeConvId = null;
+    document.getElementById('prompt').value = '';
+    renderWelcome();
+}
+
+function scrollToBottom() {
+    let w = document.getElementById('msgs-wrap');
+    w.scrollTo({ top: w.scrollHeight, behavior: 'smooth' });
+}
+
+function renderMessage(msg) {
+    let wrap = document.getElementById('msgs-wrap');
+    if(wrap.querySelector('.welcome-screen')) wrap.innerHTML = '';
+    
+    let html = '';
+    if (msg.role === 'user') {
+        html = `<div class="msg-row">
+                  <div class="msg-avatar user">You</div>
+                  <div class="msg-content">
+                    <div class="msg-name">You</div>
+                    <div class="msg-bubble">${escapeHtml(msg.text)}</div>
+                  </div>
+                </div>`;
+    } else {
+        let dataPanels = '';
+        if(msg.ncbi_data) msg.ncbi_data.forEach(d => { dataPanels += renderNCBIPanel(d.data, d.type); });
+        if(msg.local) msg.local.forEach(d => { dataPanels += renderAnalysisCard(d.data, d.type); });
+        
+        let sources = '';
+        if(msg.ncbi_data) {
+            sources = `<div class="source-chips">` + msg.ncbi_data.map(d => `<a href="${d.data.ncbi_url || ('https://www.ncbi.nlm.nih.gov/nuccore/'+d.data.accession)}" target="_blank" rel="noopener" class="source-chip">${d.data.accession || d.data.symbol}</a>`).join('') + `</div>`;
+        }
+
+        html = `<div class="msg-row ai-row">
+                  <div class="msg-avatar ai">B</div>
+                  <div class="msg-content">
+                    <div class="msg-name">BioAI</div>
+                    <div class="msg-bubble">${renderMarkdown(msg.text)}${dataPanels}${sources}</div>
+                  </div>
+                </div>`;
+    }
+    
+    let div = document.createElement('div');
+    div.innerHTML = html;
+    wrap.appendChild(div.firstElementChild);
+    scrollToBottom();
+}
+
+async function sendMessage() {
+    let p = document.getElementById('prompt');
+    let text = p.value.trim();
+    if(!text) return;
+    
+    p.value = ''; autoResize(p);
+    document.getElementById('send-btn').disabled = true;
+    
+    if(!activeConvId) {
+        activeConvId = "c_" + Date.now();
+        convs.unshift({ id: activeConvId, title: text, messages: [] });
+        updateSidebar();
+    }
+    
+    let conv = convs.find(c => c.id === activeConvId);
+    let userMsg = { role: 'user', text: text };
+    conv.messages.push(userMsg);
+    renderMessage(userMsg);
+    
+    let wrap = document.getElementById('msgs-wrap');
+    let dotDiv = document.createElement('div');
+    dotDiv.innerHTML = `<div class="msg-row" id="typing"><div class="msg-avatar ai">B</div><div class="msg-content"><div class="msg-name">BioAI</div><div class="typing-dots"><div class="dot-t"></div><div class="dot-t"></div><div class="dot-t"></div></div></div></div>`;
+    wrap.appendChild(dotDiv.firstElementChild);
+    scrollToBottom();
+    
+    try {
+        let reqHist = conv.messages.slice(0, -1).map(m => ({ role: m.role, content: m.text }));
+        
+        // Timeout handling explicitly via fetch
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 60000);
+        
+        let r = await fetch(API_BASE + "/chat", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: text, conversation_id: activeConvId, history: reqHist }),
+            signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        
+        if(!r.ok) throw new Error("HTTP error " + r.status);
+        let data = await r.json();
+        
+        let aiMsg = { role: 'ai', text: data.response, ncbi_data: data.ncbi_data, local: data.local };
+        conv.messages.push(aiMsg);
+        document.getElementById('typing').remove();
+        renderMessage(aiMsg);
+    } catch(e) {
+        document.getElementById('typing').remove();
+        renderMessage({ role: 'ai', text: `**Error:** Could not complete request. ${e.message}` });
+    }
+    
+    document.getElementById('send-btn').disabled = false;
+}
+
+function updateSidebar() {
+    let sb = document.getElementById('conv-list');
+    sb.innerHTML = '';
+    convs.forEach(c => {
+        sb.innerHTML += `<div class="conv-item" onclick="loadConv('${c.id}')"><div class="dot"></div><div class="title">${c.title}</div></div>`;
+    });
+}
+
+function loadConv(id) {
+    activeConvId = id;
+    let conv = convs.find(c => c.id === id);
+    let w = document.getElementById('msgs-wrap');
+    w.innerHTML = '';
+    document.getElementById('prompt').value = '';
+    conv.messages.forEach(m => renderMessage(m));
+}
+</script>
+</body>
+</html>
