@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioAI — Genomic Research Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #FFFFE3;
+  --bg-pane: #FAFAE8;
+  --bg-card: #FFFFFF;
+  --bg-card2: #F5F5DC;
+  --border: #C8C8A0;
+  --border-strong: #8A8A60;
+  --text: #1A1A14;
+  --text-muted: #5A5A40;
+  --text-faint: #8A8A6A;
+  --accent: #1D4ED8;
+  --accent-light: #DBEAFE;
+  --cobalt: #1E3A5F;
+  --green: #15803D;
+  --green-light: #DCFCE7;
+  --red: #B91C1C;
+  --red-light: #FEE2E2;
+  --amber: #B45309;
+  --amber-light: #FEF3C7;
+  --purple: #7C3AED;
+  --purple-light: #EDE9FE;
+  --teal: #0F766E;
+  --teal-light: #CCFBF1;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'DM Mono', 'Fira Code', monospace;
+  --nav-w: 220px;
+  --nav-w-collapsed: 52px;
+  --inspector-w: 300px;
+  --radius: 8px; --radius-lg: 12px; --radius-xl: 20px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.10);
+  --transition: 240ms cubic-bezier(0.4,0,0.2,1);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; font-family: var(--font-body); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; overflow: hidden; }
+
+/* ── LAYOUT ── */
+#app { display: grid; grid-template-columns: var(--nav-w) 1fr var(--inspector-w); grid-template-rows: 100vh; height: 100vh; transition: grid-template-columns var(--transition); }
+#app.nav-collapsed { grid-template-columns: var(--nav-w-collapsed) 1fr var(--inspector-w); }
+#app.inspector-hidden { grid-template-columns: var(--nav-w) 1fr 0px; }
+#app.nav-collapsed.inspector-hidden { grid-template-columns: var(--nav-w-collapsed) 1fr 0px; }
+
+/* ── NAV ── */
+#nav-pane { background: var(--bg-pane); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.nav-header { padding: 16px 14px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; min-height: 56px; flex-shrink: 0; }
+.nav-logo { width: 28px; height: 28px; border-radius: 6px; background: var(--cobalt); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.nav-logo svg { width: 16px; height: 16px; color: #FFFFE3; }
+.nav-title { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cobalt); white-space: nowrap; overflow: hidden; opacity: 1; transition: opacity var(--transition); }
+.nav-collapsed .nav-title { opacity: 0; max-width: 0; }
+.nav-toggle { margin-left: auto; width: 24px; height: 24px; border-radius: 4px; background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: background var(--transition); flex-shrink: 0; }
+.nav-toggle:hover { background: var(--border); }
+.nav-section { padding: 12px 8px 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; }
+.nav-collapsed .nav-section { opacity: 0; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; margin: 1px 6px; border-radius: var(--radius); cursor: pointer; transition: background var(--transition); color: var(--text-muted); font-size: 13px; white-space: nowrap; overflow: hidden; border: none; background: none; text-align: left; width: calc(100% - 12px); }
+.nav-item:hover { background: var(--border); color: var(--text); }
+.nav-item.active { background: var(--accent-light); color: var(--accent); font-weight: 500; }
+.nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+.nav-item-label { overflow: hidden; text-overflow: ellipsis; opacity: 1; transition: opacity var(--transition); }
+.nav-collapsed .nav-item-label { opacity: 0; }
+.organism-badge { display: flex; align-items: center; gap: 6px; padding: 4px 10px; margin: 1px 6px; border-radius: var(--radius); cursor: pointer; background: none; border: none; width: calc(100% - 12px); transition: background var(--transition); }
+.organism-badge:hover { background: var(--border); }
+.organism-badge.selected { background: var(--accent-light); }
+.org-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.history-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; margin: 1px 6px; border-radius: var(--radius); cursor: pointer; transition: background var(--transition); }
+.history-item:hover { background: var(--border); }
+.history-item-text { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; transition: opacity var(--transition); }
+.history-time { font-size: 10px; color: var(--text-faint); flex-shrink: 0; transition: opacity var(--transition); }
+.nav-collapsed .history-item-text, .nav-collapsed .history-time { opacity: 0; }
+.nav-footer { margin-top: auto; padding: 10px 8px; border-top: 1px solid var(--border); }
+.nav-scrollable { flex: 1; overflow-y: auto; scrollbar-width: none; }
+.nav-scrollable::-webkit-scrollbar { display: none; }
+
+/* ── STAGE ── */
+#stage-pane { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+.stage-header { display: flex; align-items: center; gap: 0; padding: 0 16px; border-bottom: 1px solid var(--border); min-height: 48px; background: var(--bg-pane); flex-shrink: 0; z-index: 5; }
+.stage-tabs { display: flex; align-items: center; gap: 2px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.stage-tabs::-webkit-scrollbar { display: none; }
+.stage-tab { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 6px 6px 0 0; font-size: 12px; font-weight: 500; color: var(--text-muted); cursor: pointer; border: 1px solid transparent; border-bottom: none; background: none; white-space: nowrap; transition: all var(--transition); }
+.stage-tab:hover { color: var(--text); background: var(--bg-card2); }
+.stage-tab.active { background: var(--bg); color: var(--text); border-color: var(--border); border-bottom-color: var(--bg); margin-bottom: -1px; }
+.stage-tab .close-tab { width: 16px; height: 16px; border-radius: 3px; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.15s; color: var(--text-faint); font-size: 10px; }
+.stage-tab:hover .close-tab, .stage-tab.active .close-tab { opacity: 1; }
+.stage-tab .close-tab:hover { background: var(--border); color: var(--text); }
+.new-tab-btn { width: 28px; height: 28px; border-radius: 6px; background: none; border: 1px solid var(--border); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 18px; transition: all var(--transition); flex-shrink: 0; }
+.new-tab-btn:hover { background: var(--border); }
+.stage-actions { display: flex; align-items: center; gap: 8px; margin-left: 12px; }
+.stage-btn { width: 30px; height: 30px; border-radius: var(--radius); background: none; border: 1px solid var(--border); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all var(--transition); }
+.stage-btn:hover { background: var(--border); color: var(--text); }
+.stage-btn.active { background: var(--accent-light); color: var(--accent); border-color: var(--accent-light); }
+.stage-content { flex: 1; overflow-y: auto; padding: 20px 24px 200px; scroll-behavior: smooth; }
+.stage-content::-webkit-scrollbar { width: 5px; }
+.stage-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── MODULES ── */
+.module { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 16px; overflow: hidden; transition: box-shadow var(--transition); animation: fadeIn 0.3s ease; }
+.module:hover { box-shadow: var(--shadow-lg); }
+.module.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.module-header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; background: var(--bg-pane); user-select: none; }
+.module-header:hover { background: var(--bg-card2); }
+.module-type-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; flex-shrink: 0; }
+.badge-gene { background: var(--purple-light); color: var(--purple); }
+.badge-translation { background: var(--green-light); color: var(--green); }
+.badge-mutation { background: var(--red-light); color: var(--red); }
+.badge-mrna { background: var(--accent-light); color: var(--accent); }
+.badge-gc { background: var(--amber-light); color: var(--amber); }
+.badge-report { background: var(--bg-card2); color: var(--text-muted); border: 1px solid var(--border); }
+.badge-mock { background: var(--amber-light); color: var(--amber); border: 1px dashed var(--amber); }
+.badge-canvas { background: var(--teal-light); color: var(--teal); }
+.module-title { font-size: 13px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.module-meta { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
+.module-collapse-btn { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; color: var(--text-faint); transition: transform var(--transition); flex-shrink: 0; }
+.module-collapse-btn.collapsed { transform: rotate(-90deg); }
+.module-body { padding: 16px; }
+.module-body.collapsed { display: none; }
+
+/* ── INSIGHT BANNER ── */
+.insight-banner {
+  background: linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.insight-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+.insight-label { font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 3px; }
+.insight-text { font-size: 13px; font-weight: 500; color: #FFFFFF; line-height: 1.5; }
+
+/* ── REPORT SECTIONS ── */
+.report-section { margin-bottom: 16px; }
+.report-section-header {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-faint); margin-bottom: 8px; padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+}
+.report-section-header .section-emoji { font-size: 13px; }
+.report-body { font-size: 13px; line-height: 1.8; color: var(--text); }
+.report-body h1, .report-body h2, .report-body h3 { margin: 10px 0 5px; color: var(--cobalt); }
+.report-body h1 { font-size: 15px; } .report-body h2 { font-size: 13.5px; } .report-body h3 { font-size: 13px; }
+.report-body p { margin-bottom: 7px; }
+.report-body ul, .report-body ol { margin: 5px 0 7px 18px; }
+.report-body li { margin-bottom: 2px; }
+.report-body code { font-family: var(--font-mono); font-size: 11px; background: var(--bg-pane); border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; color: var(--cobalt); }
+.report-body pre { background: #1A1A14; border-radius: var(--radius); padding: 10px 12px; overflow-x: auto; margin: 8px 0; }
+.report-body pre code { background: none; border: none; padding: 0; color: #E8E8C8; font-size: 11px; }
+.report-body strong { color: var(--cobalt); font-weight: 600; }
+.report-body a { color: var(--accent); text-decoration: none; }
+.report-body a:hover { text-decoration: underline; }
+.report-body table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+.report-body th { background: var(--bg-pane); padding: 6px 10px; border: 1px solid var(--border); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); font-weight: 600; }
+.report-body td { padding: 5px 10px; border: 1px solid var(--border); }
+.report-body tr:hover td { background: var(--bg-pane); }
+
+/* ── NEXT STEPS ── */
+.next-steps { margin-top: 12px; display: flex; flex-direction: column; gap: 5px; }
+.next-step-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px; background: var(--bg-pane); border: 1px solid var(--border);
+  border-radius: var(--radius); cursor: pointer; text-align: left;
+  font-size: 12px; font-family: var(--font-body); color: var(--text-muted);
+  transition: all var(--transition); width: 100%;
+}
+.next-step-btn:hover { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+.next-step-arrow { font-size: 14px; color: var(--accent); flex-shrink: 0; }
+
+/* ── CROSS-REFS ── */
+.crossref-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.crossref-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-family: var(--font-mono); border: 1px solid var(--border); background: var(--bg-pane); color: var(--text-muted); cursor: pointer; transition: all var(--transition); }
+.crossref-tag:hover { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+.crossref-tag.organism { background: var(--green-light); border-color: var(--green); color: var(--green); }
+.crossref-tag.accession { background: var(--purple-light); border-color: var(--purple); color: var(--purple); }
+.crossref-tag.pubmed { background: var(--teal-light); border-color: var(--teal); color: var(--teal); }
+
+/* ── CHART BLOCK ── */
+.chart-block { background: var(--bg-pane); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; margin-top: 12px; }
+.chart-block-title { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 10px; }
+.chart-container { position: relative; height: 180px; }
+
+/* ── SEQUENCE VIEWER ── */
+.sequence-viewer { background: #1A1A14; border-radius: var(--radius); padding: 12px 14px; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.8; color: #E8E8C8; overflow-x: auto; word-break: break-all; max-height: 200px; overflow-y: auto; letter-spacing: 0.04em; scrollbar-width: thin; scrollbar-color: #3A3A2A #1A1A14; }
+.seq-A { color: #7EC8E3; } .seq-T { color: #F0A0A0; } .seq-G { color: #A0E0A0; } .seq-C { color: #F0D060; }
+.seq-stop { color: #FF6B6B; font-weight: 500; background: rgba(255,107,107,0.15); border-radius: 2px; padding: 0 1px; }
+
+/* ── STAT GRID ── */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.stat-card { background: var(--bg-pane); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; text-align: center; }
+.stat-value { font-size: 20px; font-weight: 600; line-height: 1.2; font-family: var(--font-mono); }
+.stat-label { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+.stat-value.green { color: var(--green); } .stat-value.red { color: var(--red); }
+.stat-value.blue { color: var(--accent); } .stat-value.amber { color: var(--amber); }
+
+/* ── MUTATION TABLE ── */
+.mutation-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mutation-table th { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-faint); font-family: var(--font-body); font-weight: 600; }
+.mutation-table td { padding: 5px 10px; border-bottom: 1px solid var(--border); color: var(--text); font-family: var(--font-mono); }
+.mutation-table tr:last-child td { border-bottom: none; }
+.mutation-table tr:hover td { background: var(--bg-pane); }
+.mut-sub { color: var(--amber); } .mut-del { color: var(--red); } .mut-ins { color: var(--green); }
+.mut-stop { color: var(--red); font-weight: 600; } .mut-miss { color: var(--accent); }
+
+/* ── GENE ROWS ── */
+.gene-row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 12.5px; }
+.gene-row-label { color: var(--text-faint); min-width: 90px; flex-shrink: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding-top: 1px; }
+.gene-row-value { color: var(--text); word-break: break-word; }
+
+/* ── WELCOME ── */
+.welcome-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 24px; text-align: center; gap: 16px; }
+.welcome-logo { width: 56px; height: 56px; border-radius: 14px; background: var(--cobalt); display: flex; align-items: center; justify-content: center; }
+.welcome-logo svg { width: 30px; height: 30px; color: #FFFFE3; }
+.welcome-title { font-size: 20px; font-weight: 600; color: var(--cobalt); letter-spacing: -0.02em; }
+.welcome-sub { font-size: 13.5px; color: var(--text-muted); max-width: 420px; line-height: 1.7; }
+.quick-action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 500px; width: 100%; margin-top: 8px; }
+.quick-action { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; cursor: pointer; text-align: left; transition: all var(--transition); }
+.quick-action:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(29,78,216,0.1); transform: translateY(-1px); }
+.quick-action-icon { font-size: 22px; margin-bottom: 6px; }
+.quick-action-title { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.quick-action-desc { font-size: 11px; color: var(--text-faint); line-height: 1.5; }
+
+/* ── LOADING ── */
+.loading-module { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; animation: fadeIn 0.2s ease; }
+.loading-spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 13px; color: var(--text-muted); }
+.loading-dots::after { content: ''; animation: dots 1.5s steps(4,end) infinite; }
+@keyframes dots { 0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'} }
+
+/* ── MODE INDICATOR ── */
+.mode-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; margin-left: 6px; }
+.mode-search { background: var(--accent-light); color: var(--accent); }
+.mode-think { background: var(--purple-light); color: var(--purple); }
+.mode-canvas { background: var(--teal-light); color: var(--teal); }
+
+/* ── CONSOLE ── */
+#console-wrapper { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px 20px 16px; background: linear-gradient(transparent, var(--bg) 30%); pointer-events: none; z-index: 20; }
+.console { background: rgba(255,255,227,0.88); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); border: 1px solid var(--border-strong); border-radius: var(--radius-xl); padding: 10px 12px 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 0 0 1px rgba(255,255,255,0.5) inset; pointer-events: all; }
+.console-modes { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.console-mode-btn { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; border: 1px solid transparent; background: none; cursor: pointer; font-size: 11px; font-weight: 500; font-family: var(--font-body); color: var(--text-muted); transition: all var(--transition); }
+.console-mode-btn:hover { background: var(--border); color: var(--text); }
+.console-mode-btn.active-mode-web { background: rgba(29,78,216,0.1); border-color: var(--accent); color: var(--accent); }
+.console-mode-btn.active-mode-analysis { background: rgba(124,58,237,0.1); border-color: var(--purple); color: var(--purple); }
+.console-mode-btn.active-mode-structure { background: rgba(15,118,110,0.1); border-color: var(--teal); color: var(--teal); }
+.console-separator { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+.console-input-row { display: flex; align-items: flex-end; gap: 8px; }
+.console-textarea { flex: 1; background: none; border: none; outline: none; resize: none; font-family: var(--font-body); font-size: 13.5px; color: var(--text); min-height: 22px; max-height: 100px; line-height: 1.6; padding: 2px 0; scrollbar-width: thin; }
+.console-textarea::placeholder { color: var(--text-faint); }
+.console-attach-btn { width: 30px; height: 30px; border-radius: var(--radius); background: none; border: 1px solid var(--border); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-muted); transition: all var(--transition); flex-shrink: 0; }
+.console-attach-btn:hover { background: var(--border); }
+.console-send-btn { width: 32px; height: 32px; border-radius: 99px; background: var(--cobalt); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #FFFFE3; transition: all var(--transition); flex-shrink: 0; }
+.console-send-btn:hover { background: var(--accent); transform: scale(1.05); }
+.console-send-btn:disabled { background: var(--border); color: var(--text-faint); transform: none; cursor: not-allowed; }
+.console-send-btn.loading { background: var(--red); }
+.mock-indicator { font-size: 10px; color: var(--amber); display: flex; align-items: center; gap: 4px; margin-left: auto; cursor: pointer; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--amber); transition: background var(--transition); }
+.mock-indicator:hover { background: var(--amber-light); }
+
+/* ── INSPECTOR ── */
+#inspector-pane { background: var(--bg-pane); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.inspector-header { display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--border); min-height: 48px; flex-shrink: 0; }
+.inspector-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+.inspector-close { width: 24px; height: 24px; border-radius: 4px; background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-faint); transition: background var(--transition); }
+.inspector-close:hover { background: var(--border); color: var(--text); }
+.inspector-content { flex: 1; overflow-y: auto; padding: 16px; scrollbar-width: thin; }
+.inspector-content::-webkit-scrollbar { width: 5px; }
+.inspector-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.inspector-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 16px; text-align: center; gap: 8px; color: var(--text-faint); font-size: 12px; }
+.inspector-empty svg { width: 32px; height: 32px; opacity: 0.4; }
+.inspector-section { margin-bottom: 16px; }
+.inspector-section-title { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.inspector-field { display: flex; flex-direction: column; gap: 2px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.inspector-field:last-child { border-bottom: none; }
+.inspector-field-label { font-size: 10px; color: var(--text-faint); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.inspector-field-value { font-size: 12.5px; color: var(--text); word-break: break-all; }
+.inspector-field-value.mono { font-family: var(--font-mono); font-size: 11.5px; }
+.inspector-link { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px; color: var(--accent); text-decoration: none; transition: all var(--transition); margin-bottom: 6px; }
+.inspector-link:hover { border-color: var(--accent); background: var(--accent-light); }
+.progress-bar-wrap { background: var(--border); border-radius: 99px; height: 6px; overflow: hidden; margin-top: 4px; }
+.progress-bar { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.5s ease; }
+.progress-bar.gc { background: var(--green); }
+.progress-bar.at { background: var(--amber); }
+.codon-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.codon-pill { font-family: var(--font-mono); font-size: 10.5px; padding: 2px 6px; border-radius: 4px; background: var(--bg-card2); border: 1px solid var(--border); color: var(--text); }
+.codon-pill.stop { background: var(--red-light); border-color: var(--red); color: var(--red); }
+.codon-pill.start { background: var(--green-light); border-color: var(--green); color: var(--green); }
+
+/* ── ASSET REGISTRY BADGE ── */
+.asset-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-family: var(--font-mono); background: var(--purple-light); color: var(--purple); border: 1px solid var(--purple); margin: 2px; cursor: pointer; }
+.asset-badge:hover { opacity: 0.8; }
+
+/* ── ERROR ── */
+.error-module { background: var(--red-light); border: 1px solid var(--red); border-radius: var(--radius-lg); padding: 12px 16px; font-size: 12.5px; color: var(--red); margin-bottom: 16px; display: flex; align-items: flex-start; gap: 8px; animation: fadeIn 0.3s ease; }
+
+/* ── TOAST ── */
+.toast { position: fixed; bottom: 80px; right: 20px; background: var(--cobalt); color: #FFFFE3; padding: 8px 14px; border-radius: var(--radius-lg); font-size: 12.5px; z-index: 100; transform: translateY(10px); opacity: 0; transition: all 0.3s; pointer-events: none; }
+.toast.show { transform: translateY(0); opacity: 1; }
+
+/* ── ORG COLORS ── */
+.org-drosophila { background: #FF6B35; } .org-mouse { background: #8B6F47; }
+.org-agrobacterium { background: #2D9B4E; } .org-yeast { background: #E8A838; }
+.org-xenopus { background: #4A90D9; }
+
+/* ── GC BARS ── */
+.gc-bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 80px; margin-top: 10px; padding: 0 4px; }
+.gc-bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gc-bar { width: 100%; border-radius: 3px 3px 0 0; }
+.gc-bar-label { font-size: 10px; color: var(--text-faint); font-family: var(--font-mono); }
+.gc-bar-A { background: #7EC8E3; } .gc-bar-T { background: #F0A0A0; }
+.gc-bar-G { background: #A0E0A0; } .gc-bar-C { background: #F0D060; }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+<!-- ═══ NAV PANE ═══ -->
+<div id="nav-pane">
+  <div class="nav-header">
+    <div class="nav-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/><circle cx="12" cy="12" r="3"/></svg>
+    </div>
+    <span class="nav-title">BioAI Workbench</span>
+    <button class="nav-toggle" onclick="toggleNav()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+    </button>
+  </div>
+
+  <div class="nav-scrollable">
+    <div class="nav-section">Workspace</div>
+    <button class="nav-item active" onclick="switchTab('main')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span class="nav-item-label">Main Stage</span>
+    </button>
+    <button class="nav-item" onclick="newTab()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span class="nav-item-label">New Analysis Tab</span>
+    </button>
+    <button class="nav-item" id="mock-nav-btn" onclick="toggleMockMode()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>
+      <span class="nav-item-label">Mock Data Mode</span>
+    </button>
+
+    <div class="nav-section">Organisms</div>
+    <button class="organism-badge selected" id="org-drosophila" onclick="selectOrganism('drosophila')">
+      <div class="org-dot org-drosophila"></div>
+      <span class="nav-item-label" style="font-size:12px;font-weight:500;">D. melanogaster</span>
+    </button>
+    <button class="organism-badge" id="org-mouse" onclick="selectOrganism('mouse')">
+      <div class="org-dot org-mouse"></div>
+      <span class="nav-item-label" style="font-size:12px;">M. musculus</span>
+    </button>
+    <button class="organism-badge" id="org-agrobacterium" onclick="selectOrganism('agrobacterium')">
+      <div class="org-dot org-agrobacterium"></div>
+      <span class="nav-item-label" style="font-size:12px;">A. tumefaciens</span>
+    </button>
+    <button class="organism-badge" id="org-yeast" onclick="selectOrganism('yeast')">
+      <div class="org-dot org-yeast"></div>
+      <span class="nav-item-label" style="font-size:12px;">S. cerevisiae</span>
+    </button>
+    <button class="organism-badge" id="org-xenopus" onclick="selectOrganism('xenopus')">
+      <div class="org-dot org-xenopus"></div>
+      <span class="nav-item-label" style="font-size:12px;">X. laevis</span>
+    </button>
+
+    <div class="nav-section">Session Assets</div>
+    <div id="asset-registry" style="padding:4px 8px;"></div>
+
+    <div class="nav-section">History</div>
+    <div id="history-list"></div>
+  </div>
+
+  <div class="nav-footer">
+    <button class="nav-item" onclick="clearAll()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      <span class="nav-item-label">Clear Session</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══ STAGE PANE ═══ -->
+<div id="stage-pane">
+  <div class="stage-header">
+    <div class="stage-tabs" id="stage-tabs">
+      <button class="stage-tab active" data-tab="main" onclick="switchTab('main')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/></svg>
+        Main Stage
+        <span class="close-tab" onclick="event.stopPropagation()">✕</span>
+      </button>
+    </div>
+    <button class="new-tab-btn" onclick="newTab()" title="New tab">+</button>
+    <div class="stage-actions">
+      <button class="stage-btn active" id="inspector-toggle-btn" onclick="toggleInspector()" title="Inspector">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div style="flex:1;position:relative;overflow:hidden;">
+    <div class="stage-content" id="stage-content">
+      <div class="tab-content active" id="tab-main">
+        <div class="welcome-state" id="welcome-main">
+          <div class="welcome-logo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <div class="welcome-title">Genomic Research Workbench</div>
+          <div class="welcome-sub">Bioinformatics Reasoning Engine v2 — powered by Claude. Structured reports, NCBI live data, and deep mechanistic analysis.</div>
+          <div class="quick-action-grid">
+            <div class="quick-action" onclick="sendQuick('Fetch gene eyeless from drosophila and provide full analysis')">
+              <div class="quick-action-icon">🧬</div>
+              <div class="quick-action-title">Gene Lookup</div>
+              <div class="quick-action-desc">Fetch live NCBI data with functional impact report</div>
+            </div>
+            <div class="quick-action" onclick="sendQuick('[Think: Translate ATGGCCATGGCGCCCAGAACTGAGCCCAAGGAAGAGAAGGAG and analyze protein implications]')">
+              <div class="quick-action-icon">🔬</div>
+              <div class="quick-action-title">Deep Translation</div>
+              <div class="quick-action-desc">Chain-of-thought protein analysis with domain mapping</div>
+            </div>
+            <div class="quick-action" onclick="sendQuick('[Think: Compare ATGGCCATGGCGCCCAGAACT ATGGCTATGGCGCCCAGAACT and analyze mutation impact on active sites]')">
+              <div class="quick-action-icon">⚡</div>
+              <div class="quick-action-title">Mutation Analysis</div>
+              <div class="quick-action-desc">Deep analysis of variant functional consequences</div>
+            </div>
+            <div class="quick-action" onclick="sendQuick('[Canvas: GC analysis of ATGGCCATGGCGCCCAGAACTGAGCCCAAGGAAGAGAAGGAGCAGCTG]')">
+              <div class="quick-action-icon">📊</div>
+              <div class="quick-action-title">Canvas Chart View</div>
+              <div class="quick-action-desc">Generate D3-ready chart data for sequence composition</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Console -->
+    <div id="console-wrapper">
+      <div class="console">
+        <div class="console-modes">
+          <button class="console-mode-btn" id="mode-btn-web" onclick="setMode('web')" title="[Search:] — Cross-reference literature &amp; NCBI databases">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            Web Research
+          </button>
+          <div class="console-separator"></div>
+          <button class="console-mode-btn" id="mode-btn-analysis" onclick="setMode('analysis')" title="[Think:] — Deep chain-of-thought reasoning">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="12" r="10"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Deep Analysis
+          </button>
+          <div class="console-separator"></div>
+          <button class="console-mode-btn" id="mode-btn-structure" onclick="setMode('structure')" title="[Canvas:] — Chart-ready JSON output">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Structure View
+          </button>
+          <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+            <div id="organism-indicator" style="font-size:10.5px;color:var(--text-faint);display:flex;align-items:center;gap:4px;">
+              <div class="org-dot org-drosophila" style="width:6px;height:6px;"></div>
+              D. melanogaster
+            </div>
+            <div class="mock-indicator" id="mock-indicator" onclick="toggleMockMode()" title="Toggle mock data mode">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/></svg>
+              MOCK OFF
+            </div>
+          </div>
+        </div>
+        <div class="console-input-row">
+          <textarea class="console-textarea" id="console-input"
+            placeholder="Query the Reasoning Engine — gene name, DNA sequence, accession number, or [Think:/Search:/Canvas:] prefix…"
+            rows="1" onkeydown="handleConsoleKeydown(event)" oninput="autoResize(this)"></textarea>
+          <button class="console-attach-btn" title="Attach sequence file">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <button class="console-send-btn" id="send-btn" onclick="submitQuery()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ INSPECTOR PANE ═══ -->
+<div id="inspector-pane">
+  <div class="inspector-header">
+    <span class="inspector-title">Inspector</span>
+    <button class="inspector-close" onclick="toggleInspector()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="inspector-content" id="inspector-content">
+    <div class="inspector-empty" id="inspector-empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <div>Select a module to inspect</div>
+      <div style="font-size:11px;margin-top:2px;color:var(--text-faint);">Click any result card to populate deep metadata</div>
+    </div>
+    <div id="inspector-body" style="display:none;"></div>
+  </div>
+</div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+const API_BASE = 'http://localhost:8000';
+let selectedOrganism = 'drosophila';
+let currentMode = null;
+let mockMode = false;
+let isLoading = false;
+let activeTab = 'main';
+let tabCounter = 1;
+let sessionHistory = [];
+let sessionAssets = { genes: [], accessions: [], organisms: new Set() };
+let chartRegistry = {};
+
+const ORGANISMS = {
+  drosophila:    { name:'Drosophila melanogaster',  short:'D. melanogaster',  taxid:7227  },
+  mouse:         { name:'Mus musculus',             short:'M. musculus',      taxid:10090 },
+  agrobacterium: { name:'Agrobacterium tumefaciens',short:'A. tumefaciens',   taxid:358   },
+  yeast:         { name:'Saccharomyces cerevisiae', short:'S. cerevisiae',    taxid:4932  },
+  xenopus:       { name:'Xenopus laevis',           short:'X. laevis',        taxid:8355  }
+};
+
+// Mode → prefix map (matching main.py detection)
+const MODE_PREFIXES = { web: '[Search:', analysis: '[Think:', structure: '[Canvas:' };
+const MODE_LABELS   = { web: 'SEARCH', analysis: 'THINK', structure: 'CANVAS' };
+
+// ═══════════════════════════════════════════════════════════════════
+// MOCK FALLBACK DATA
+// ═══════════════════════════════════════════════════════════════════
+const MOCK_NCBI = {
+  gene: {
+    gene_id:'31836', symbol:'ey', full_name:'eyeless, isoform A',
+    organism:'Drosophila melanogaster', chromosome:'4',
+    location:'4: 687,131..693,510', type:'protein-coding',
+    aliases:'PAX6, toy, twin of eyeless',
+    summary:'Master regulator of eye development. Encodes a Pax family transcription factor (Paired box + homeodomain). Ectopic expression drives eye tissue formation on wings, legs, and antennae. Essential homolog of vertebrate PAX6. Required for neuroblast proliferation and optic lobe development.',
+    ncbi_url:'https://www.ncbi.nlm.nih.gov/gene/31836',
+    mrna_records:[{
+      accession:'NM_001169778.2', definition:'Drosophila melanogaster eyeless (ey), transcript variant A, mRNA',
+      organism:'Drosophila melanogaster', length:'2847', mol_type:'mRNA', exon_count:11,
+      sequence:'ATGGCTATGGCGTCCAGAACTGAGCCCAAGGAAGAGAAGGAGCAGCTGCAGCAGCAGCAGCAGCAGCAGCTGGCCGACATCAACAGCAAGGAGCAGCAGCAGCAGCAGCAGCAGCAGATG',
+      cds_list:[{type:'CDS',location:'join(12..156,234..389)',product:'paired box protein Pax-6 isoform a',protein_id:'NP_001163249.1',gene:'ey',translation:'MAMASTEPKEEKELLQQQQQQQQLADINSKEQQQQQQQQM'}]
+    }]
+  },
+  translation: {
+    sequence:'ATGGCCATGGCGCCCAGAACT', dna_length:21, gc_content:57.14, at_content:42.86,
+    codons:['ATG','GCC','ATG','GCG','CCC','AGA','ACT'],
+    protein:'M-A-M-A-P-R-T', protein_length:7, has_stop:false, starts_met:true, aa_properties:{}
+  },
+  mutation: {
+    identity_pct:95.24, total_mutations:1, substitutions:1, insertions:0, deletions:0,
+    mutations:[{pos:7, type:'substitution', ref:'C', alt:'T'}],
+    aa_changes:[{pos:3, ref:'A', alt:'T', effect:'missense'}]
+  },
+  gc: {
+    gc_pct:57.14, at_pct:42.86, length:21,
+    counts:{A:4, T:5, G:6, C:6}, sliding_gc:[]
+  }
+};
+
+const MOCK_REPORT = `### 🔬 INSIGHT
+ey (eyeless, NM_001169778.2) encodes the master retinal determination factor in D. melanogaster, orthologous to human PAX6 (OMIM:607108), with 11 exons spanning chromosome 4: 687,131–693,510 (taxid: 7227).
+
+### 📊 DATA GRID
+| Field | Value |
+|---|---|
+| Gene Symbol | ey |
+| Gene ID | 31836 |
+| Accession | NM_001169778.2 |
+| Chromosome | 4 |
+| Exon Count | 11 |
+| Transcript Length | 2,847 bp |
+| Protein ID | NP_001163249.1 |
+| Mol Type | mRNA |
+
+### ⚙️ FUNCTIONAL IMPACT
+The eyeless locus encodes a bipartite transcription factor containing both a Paired domain (PD, aa 4–131) and a Paired-type homeodomain (HD, aa 216–278). These domains cooperatively bind RNATTAC[TG] consensus sequences in enhancers of downstream retinal determination network genes including *sine oculis* (so), *eyes absent* (eya), and *dachshund* (dac), forming the RD (retinal determination) gene network. Loss-of-function alleles (ey² hypomorphs) produce eyeless flies; gain-of-function ectopic expression via GAL4/UAS-ey induces morphologically complete eyes on antennae, wings, and legs (Halder et al., 1995). GC content of the CDS region is ~54%, consistent with average Drosophila coding sequence thermal stability (Tm ~76°C for a 20-mer probe).
+
+### 🔗 CROSS-REFERENCES
+Orthologs across supported organisms:
+- \`PAX6 [Mus musculus, TaxID: 10090]\` — NM_013627.4, highly conserved PD/HD domains (~90% identity)
+- \`pax6.L [Xenopus laevis, TaxID: 8355]\` — XM_018256384.1, expressed in retinal progenitors (NF stage 28–41)
+- No direct ortholog in \`A. tumefaciens [TaxID: 358]\` or \`S. cerevisiae [TaxID: 4932]\`
+
+PubMed search terms: \`eyeless PAX6 Drosophila retinal determination\`, \`sine oculis eyes absent dachshund network\`, \`ectopic eye GAL4 UAS-ey\`
+
+### ➡️ NEXT STEPS
+→ Fetch mRNA transcripts for ey in drosophila to retrieve all splice variants and exon structure
+→ [Search: Compare eyeless PAX6 domains across mouse and xenopus ortholog sequences]
+→ [Think: Translate NM_001169778.2 CDS and analyze Paired domain vs homeodomain boundary residues]
+
+**[MOCK DATA — backend offline. Run \`python main.py\` to connect live NCBI data.]**`;
+
+// ═══════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════════════
+function toggleNav() { document.getElementById('app').classList.toggle('nav-collapsed'); }
+
+function selectOrganism(org) {
+  selectedOrganism = org;
+  document.querySelectorAll('.organism-badge').forEach(b => b.classList.remove('selected'));
+  document.getElementById('org-' + org).classList.add('selected');
+  const ind = document.getElementById('organism-indicator');
+  ind.innerHTML = `<div class="org-dot org-${org}" style="width:6px;height:6px;"></div> ${ORGANISMS[org].short}`;
+  showToast(`Active organism: ${ORGANISMS[org].name}`);
+}
+
+function toggleMockMode() {
+  mockMode = !mockMode;
+  const btn = document.getElementById('mock-indicator');
+  const navBtn = document.getElementById('mock-nav-btn');
+  btn.textContent = mockMode ? '⚡ MOCK ON' : 'MOCK OFF';
+  btn.style.background = mockMode ? 'var(--amber-light)' : '';
+  navBtn.classList.toggle('active', mockMode);
+  showToast(mockMode ? 'Mock mode ON — using offline biological fixtures' : 'Mock mode OFF — connecting to live backend');
+}
+
+function clearAll() {
+  document.querySelectorAll('.tab-content.active .module, .tab-content.active .loading-module, .tab-content.active .error-module').forEach(m => m.remove());
+  const w = document.querySelector('.tab-content.active .welcome-state');
+  if (w) w.style.display = 'flex';
+  sessionHistory = [];
+  sessionAssets = { genes: [], accessions: [], organisms: new Set() };
+  renderHistory(); renderAssets(); clearInspector();
+  Object.values(chartRegistry).forEach(c => { try { c.destroy(); } catch(_) {} });
+  chartRegistry = {};
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════════════════
+function switchTab(id) {
+  activeTab = id;
+  document.querySelectorAll('.stage-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + id));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+}
+
+function newTab(label) {
+  tabCounter++;
+  const id = 'tab' + tabCounter;
+  const name = label || ('Analysis ' + tabCounter);
+  const tabBar = document.getElementById('stage-tabs');
+  const btn = document.createElement('button');
+  btn.className = 'stage-tab'; btn.dataset.tab = id;
+  btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>${name}<span class="close-tab" onclick="event.stopPropagation();closeTab('${id}',this.closest('.stage-tab'))">✕</span>`;
+  btn.onclick = () => switchTab(id);
+  tabBar.appendChild(btn);
+  const sc = document.getElementById('stage-content');
+  const c = document.createElement('div');
+  c.className = 'tab-content'; c.id = 'tab-' + id;
+  c.innerHTML = `<div class="welcome-state"><div class="welcome-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><circle cx="12" cy="12" r="3"/></svg></div><div class="welcome-title">${name}</div><div class="welcome-sub">Enter a query to begin.</div></div>`;
+  sc.appendChild(c);
+  switchTab(id);
+}
+
+function closeTab(id, btn) {
+  if (document.querySelectorAll('.stage-tab').length <= 1) return;
+  btn.remove(); document.getElementById('tab-'+id)?.remove(); switchTab('main');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// INSPECTOR
+// ═══════════════════════════════════════════════════════════════════
+function toggleInspector() {
+  document.getElementById('app').classList.toggle('inspector-hidden');
+  document.getElementById('inspector-toggle-btn').classList.toggle('active');
+}
+
+function clearInspector() {
+  document.getElementById('inspector-empty').style.display = 'flex';
+  document.getElementById('inspector-body').style.display = 'none';
+  document.getElementById('inspector-body').innerHTML = '';
+}
+
+function populateInspector(data, type) {
+  document.getElementById('inspector-empty').style.display = 'none';
+  const body = document.getElementById('inspector-body');
+  body.style.display = 'block';
+  document.getElementById('app').classList.remove('inspector-hidden');
+  document.getElementById('inspector-toggle-btn').classList.add('active');
+
+  const ifield = (label, val, mono) => {
+    if (!val && val !== 0) return '';
+    return `<div class="inspector-field"><div class="inspector-field-label">${label}</div><div class="inspector-field-value ${mono?'mono':''}">${escHtml(String(val))}</div></div>`;
+  };
+
+  if (type === 'gene') {
+    body.innerHTML = `
+      <div class="inspector-section">
+        <div class="inspector-section-title">Gene Record</div>
+        ${ifield('Symbol', data.symbol)}${ifield('Full Name', data.full_name)}
+        ${ifield('Gene ID', data.gene_id, true)}${ifield('Organism', data.organism)}
+        ${ifield('Chromosome', data.chromosome)}${ifield('Map Location', data.location)}
+        ${ifield('Gene Type', data.type)}${ifield('Aliases', data.aliases)}
+      </div>
+      ${data.ncbi_url?`<a class="inspector-link" href="${data.ncbi_url}" target="_blank"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg> Open in NCBI Gene</a>`:''}
+      <a class="inspector-link" href="https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent((data.symbol||'')+'+'+(data.organism||'').split(' ')[0])}" target="_blank"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> Search PubMed</a>
+      ${(data.mrna_records||[]).length>0?`
+        <div class="inspector-section">
+          <div class="inspector-section-title">mRNA Records (${data.mrna_records.length})</div>
+          ${data.mrna_records.map(m=>`<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:6px;">
+            <div style="font-size:11.5px;font-weight:600;color:var(--cobalt);font-family:var(--font-mono);">${m.accession}</div>
+            <div style="font-size:11px;color:var(--text-faint);margin-top:2px;">${(m.definition||'').substring(0,80)}${(m.definition||'').length>80?'…':''}</div>
+            <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+              <span style="font-size:10px;color:var(--text-faint);">${m.length} bp</span>
+              ${m.exon_count?`<span style="font-size:10px;color:var(--green);">${m.exon_count} exons</span>`:''}
+              <span style="font-size:10px;color:var(--text-faint);">${m.mol_type}</span>
+            </div>
+          </div>`).join('')}
+        </div>`:''}
+      ${data.summary?`<div class="inspector-section"><div class="inspector-section-title">Summary</div><div style="font-size:12px;color:var(--text-muted);line-height:1.6;">${escHtml(data.summary.substring(0,500))}${data.summary.length>500?'…':''}</div></div>`:''}`;
+  } else if (type === 'translation') {
+    body.innerHTML = `
+      <div class="inspector-section">
+        <div class="inspector-section-title">Translation Metrics</div>
+        ${ifield('DNA Length', data.dna_length + ' bp')}${ifield('Protein Length', data.protein_length + ' aa')}
+        ${ifield('GC Content', data.gc_content + '%')}${ifield('AT Content', data.at_content + '%')}
+        ${ifield('Start Codon (ATG)', data.starts_met ? '✓ Present' : '✗ Absent')}
+        ${ifield('Stop Codon', data.has_stop ? '✓ Present' : '✗ Absent')}
+      </div>
+      <div class="inspector-section">
+        <div class="inspector-section-title">GC / AT Distribution</div>
+        <div style="margin-top:4px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);margin-bottom:2px;"><span>GC</span><span>${data.gc_content}%</span></div>
+          <div class="progress-bar-wrap"><div class="progress-bar gc" style="width:${data.gc_content}%"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);margin-top:6px;margin-bottom:2px;"><span>AT</span><span>${data.at_content}%</span></div>
+          <div class="progress-bar-wrap"><div class="progress-bar at" style="width:${data.at_content}%"></div></div>
+        </div>
+      </div>
+      <div class="inspector-section">
+        <div class="inspector-section-title">First 20 Codons</div>
+        <div class="codon-list">${(data.codons||[]).map(c=>`<span class="codon-pill ${c==='ATG'?'start':(['TAA','TAG','TGA'].includes(c)?'stop':'')}">${c}</span>`).join('')}</div>
+      </div>
+      <a class="inspector-link" href="https://www.ncbi.nlm.nih.gov/orffinder/" target="_blank">Open in NCBI ORF Finder</a>`;
+  } else if (type === 'mutation') {
+    body.innerHTML = `
+      <div class="inspector-section">
+        <div class="inspector-section-title">Mutation Summary</div>
+        ${ifield('Sequence Identity', data.identity_pct + '%')}${ifield('Total Mutations', data.total_mutations)}
+        ${ifield('Substitutions', data.substitutions)}${ifield('Insertions', data.insertions)}${ifield('Deletions', data.deletions)}
+      </div>
+      ${(data.aa_changes||[]).length>0?`<div class="inspector-section"><div class="inspector-section-title">AA Changes (${data.aa_changes.length})</div>${data.aa_changes.slice(0,10).map(c=>`<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--border);font-size:11.5px;font-family:var(--font-mono);"><span style="color:var(--text-faint);min-width:32px;">p.${c.pos}</span><span>${c.ref}</span><span style="color:var(--text-faint)">→</span><span style="color:${c.effect==='stop_gained'?'var(--red)':'var(--accent)'};">${c.alt}</span><span style="font-family:var(--font-body);font-size:10px;color:var(--text-faint);margin-left:auto;">${c.effect}</span></div>`).join('')}</div>`:''}
+      <a class="inspector-link" href="https://www.ncbi.nlm.nih.gov/snp/" target="_blank">Search NCBI dbSNP</a>
+      <a class="inspector-link" href="https://www.uniprot.org/uniprotkb?query=reviewed%3Atrue" target="_blank">Check UniProt Variants</a>`;
+  } else if (type === 'gc') {
+    const counts = data.counts||{}, total = data.length||1;
+    body.innerHTML = `
+      <div class="inspector-section">
+        <div class="inspector-section-title">Nucleotide Composition</div>
+        ${ifield('Length', data.length + ' bp')}${ifield('GC Content', data.gc_pct + '%')}${ifield('AT Content', data.at_pct + '%')}
+      </div>
+      <div class="inspector-section">
+        <div class="inspector-section-title">Base Distribution</div>
+        <div class="gc-bar-chart">${Object.entries(counts).map(([b,c])=>`<div class="gc-bar-group"><div style="font-size:10px;color:var(--text-faint);font-family:var(--font-mono);">${Math.round(c/total*100)}%</div><div class="gc-bar gc-bar-${b}" style="height:${Math.round(c/total*60)+4}px;"></div><span class="gc-bar-label">${b}</span></div>`).join('')}</div>
+        <div style="margin-top:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);margin-bottom:2px;"><span>GC</span><span>${data.gc_pct}%</span></div>
+          <div class="progress-bar-wrap"><div class="progress-bar gc" style="width:${data.gc_pct}%"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);margin-top:6px;margin-bottom:2px;"><span>AT</span><span>${data.at_pct}%</span></div>
+          <div class="progress-bar-wrap"><div class="progress-bar at" style="width:${data.at_pct}%"></div></div>
+        </div>
+      </div>`;
+  } else if (type === 'accession' || type === 'mrna') {
+    body.innerHTML = `
+      <div class="inspector-section">
+        <div class="inspector-section-title">Accession Record</div>
+        ${ifield('Accession', data.accession, true)}${ifield('Molecule', data.mol_type)}
+        ${ifield('Length', data.length + ' bp')}${ifield('Organism', data.organism)}
+        ${data.definition?ifield('Definition', data.definition.substring(0,120)):''}
+        ${data.exon_count?ifield('Exon Count', data.exon_count):''}
+      </div>
+      ${data.accession?`<a class="inspector-link" href="https://www.ncbi.nlm.nih.gov/nuccore/${data.accession}" target="_blank"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg> Open in NCBI Nucleotide</a>`:''}`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CONSOLE
+// ═══════════════════════════════════════════════════════════════════
+function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight,100)+'px'; }
+
+function setMode(mode) {
+  const btns = document.querySelectorAll('.console-mode-btn');
+  btns.forEach(b => b.className = 'console-mode-btn');
+  if (currentMode === mode) { currentMode = null; return; }
+  currentMode = mode;
+  document.getElementById('mode-btn-' + mode).classList.add('active-mode-' + mode);
+}
+
+function handleConsoleKeydown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitQuery(); }
+}
+
+function sendQuick(text) {
+  document.getElementById('console-input').value = text;
+  autoResize(document.getElementById('console-input'));
+  submitQuery();
+}
+
+async function submitQuery() {
+  const input = document.getElementById('console-input');
+  let msg = input.value.trim();
+  if (!msg || isLoading) return;
+  input.value = ''; input.style.height = 'auto';
+  isLoading = true;
+
+  // Inject console mode prefix (unless user already typed one)
+  const alreadyPrefixed = /^\[(Search|Think|Canvas):/.test(msg);
+  if (currentMode && !alreadyPrefixed) {
+    msg = `${MODE_PREFIXES[currentMode]} ${msg}]`;
+  }
+
+  // Detect mode from final message
+  let detectedMode = 'standard';
+  if (msg.startsWith('[Search:')) detectedMode = 'search';
+  else if (msg.startsWith('[Think:')) detectedMode = 'think';
+  else if (msg.startsWith('[Canvas:')) detectedMode = 'canvas';
+
+  const sendBtn = document.getElementById('send-btn');
+  sendBtn.disabled = true; sendBtn.classList.add('loading');
+  sendBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+
+  const tab = document.getElementById('tab-' + activeTab);
+  const welcome = tab?.querySelector('.welcome-state');
+  if (welcome) welcome.style.display = 'none';
+
+  // History
+  const cleanForHistory = msg.replace(/^\[(Search|Think|Canvas):\s*/,'').replace(/\]$/,'');
+  sessionHistory.unshift({ msg: cleanForHistory, time: new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), mode: detectedMode });
+  if (sessionHistory.length > 20) sessionHistory.pop();
+  renderHistory();
+
+  // Inject organism if not mentioned
+  const orgMentioned = Object.entries(ORGANISMS).some(([k,v])=>msg.toLowerCase().includes(k)||msg.toLowerCase().includes(v.name.toLowerCase()));
+  let queryMsg = orgMentioned ? msg : msg.replace(/\]$/, ` (organism: ${selectedOrganism})]`).replace('undefined','');
+
+  // Loading indicator
+  const loadingId = 'loading-' + Date.now();
+  const loadEl = document.createElement('div');
+  loadEl.className = 'loading-module'; loadEl.id = loadingId;
+  loadEl.innerHTML = `<div class="loading-spinner"></div><div class="loading-text">Reasoning Engine processing${detectedMode !== 'standard' ? ` [${MODE_LABELS[detectedMode] || detectedMode.toUpperCase()}]` : ''}<span class="loading-dots"></span></div>`;
+  tab?.appendChild(loadEl); scrollStage();
+
+  try {
+    if (mockMode) { throw new Error('MOCK_MODE'); }
+
+    const resp = await fetch(API_BASE + '/chat', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ message: queryMsg, history: [], mock: false })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+
+    document.getElementById(loadingId)?.remove();
+
+    // Render NCBI data modules
+    (data.ncbi_data||[]).forEach(item => {
+      renderModule(item.data, item.type);
+      registerAsset(item.data, item.type);
+    });
+    // Render local analysis modules
+    (data.local||[]).forEach(item => {
+      renderModule(item.data, item.type);
+    });
+    // Render AI report
+    if (data.response) {
+      renderEnhancedReport(data.response, cleanForHistory, data.mode || detectedMode, data.mock);
+    }
+
+  } catch (err) {
+    document.getElementById(loadingId)?.remove();
+
+    if (mockMode || err.message === 'MOCK_MODE' || err.message.includes('fetch') || err.message.includes('Failed')) {
+      // Use mock data
+      renderModule(MOCK_NCBI.gene, 'gene');
+      renderEnhancedReport(MOCK_REPORT, cleanForHistory, detectedMode, true);
+      registerAsset(MOCK_NCBI.gene, 'gene');
+    } else {
+      const errEl = document.createElement('div');
+      errEl.className = 'error-module';
+      errEl.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>Cannot reach backend at ${API_BASE}. Enable Mock Mode or run <code>python main.py</code></span>`;
+      tab?.appendChild(errEl);
+    }
+    scrollStage();
+  } finally {
+    isLoading = false; sendBtn.disabled = false; sendBtn.classList.remove('loading');
+    sendBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// REPORT SECTION PARSER
+// ═══════════════════════════════════════════════════════════════════
+function parseReportSections(text) {
+  const sections = {};
+  // Match ### [emoji] TITLE\n content
+  const re = /###\s*([🔬📊⚙️🔗➡️⚠️])\s*([\w\s\/]+)\n([\s\S]*?)(?=###\s*[🔬📊⚙️🔗➡️⚠️]|$)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const key = m[2].trim().toUpperCase().replace(/\s+/g,'_');
+    sections[key] = { emoji: m[1], content: m[3].trim() };
+  }
+  // If no structured sections found, return raw
+  if (Object.keys(sections).length === 0) {
+    sections._RAW = { emoji: '', content: text };
+  }
+  return sections;
+}
+
+function extractChartJSON(text) {
+  const charts = [];
+  const re = /```json\n(\{[\s\S]*?"chart_type"[\s\S]*?\})\n```/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    try { charts.push(JSON.parse(m[1])); } catch(_) {}
+  }
+  return charts;
+}
+
+function extractNextSteps(text) {
+  const steps = [];
+  const re = /→\s*(.+)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    steps.push(m[1].trim());
+  }
+  return steps;
+}
+
+function stripChartBlocks(text) {
+  return text.replace(/```json\n\{[\s\S]*?"chart_type"[\s\S]*?\}\n```/g, '').trim();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ENHANCED REPORT RENDERER
+// ═══════════════════════════════════════════════════════════════════
+function renderEnhancedReport(text, query, mode, isMock) {
+  const tab = document.getElementById('tab-' + activeTab);
+  if (!tab) return;
+
+  const sections = parseReportSections(text);
+  const charts = extractChartJSON(text);
+  const moduleId = 'module-' + Date.now() + '-' + Math.random().toString(36).substr(2,5);
+
+  const shortQ = query.length > 52 ? query.substring(0,52)+'…' : query;
+
+  const modeBadge = mode && mode !== 'standard'
+    ? `<span class="mode-badge mode-${mode === 'search' ? 'search' : mode === 'think' ? 'think' : 'canvas'}">${MODE_LABELS[mode] || mode.toUpperCase()}</span>`
+    : '';
+  const mockBadge = isMock ? `<span class="module-type-badge badge-mock">MOCK</span>` : '';
+
+  const el = document.createElement('div');
+  el.id = moduleId;
+  el.className = 'module' + (isMock ? ' mock-module' : '');
+
+  el.innerHTML = `<div class="module-header" onclick="toggleModule('${moduleId}')">
+    <span class="module-type-badge badge-report">Report</span>
+    ${mockBadge}${modeBadge}
+    <span class="module-title">${escHtml(shortQ)}</span>
+    <span class="module-meta">Reasoning Engine</span>
+    <span class="module-collapse-btn" id="collapse-${moduleId}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+  </div>
+  <div class="module-body" id="body-${moduleId}"></div>`;
+
+  tab.appendChild(el);
+
+  const body = document.getElementById('body-' + moduleId);
+
+  // ── INSIGHT banner ──
+  const insight = sections['INSIGHT'] || sections['_RAW'];
+  if (insight && !sections['_RAW']) {
+    body.innerHTML += `<div class="insight-banner">
+      <div class="insight-icon">🔬</div>
+      <div><div class="insight-label">Biological Insight</div>
+      <div class="insight-text">${escHtml(insight.content)}</div></div>
+    </div>`;
+  }
+
+  // ── DATA GRID section ──
+  const dataGrid = sections['DATA_GRID'];
+  if (dataGrid) {
+    body.innerHTML += `<div class="report-section">
+      <div class="report-section-header"><span class="section-emoji">📊</span> Data Grid</div>
+      <div class="report-body">${typeof marked !== 'undefined' ? marked.parse(dataGrid.content) : dataGrid.content}</div>
+    </div>`;
+  }
+
+  // ── Chart blocks (Canvas mode) ──
+  if (charts.length > 0) {
+    charts.forEach((chartData, i) => {
+      const chartId = `chart-${moduleId}-${i}`;
+      body.innerHTML += `<div class="chart-block"><div class="chart-block-title">${escHtml(chartData.title||'Chart')}</div><div class="chart-container"><canvas id="${chartId}"></canvas></div></div>`;
+      setTimeout(() => renderChartBlock(chartId, chartData), 100);
+    });
+  }
+
+  // ── FUNCTIONAL IMPACT ──
+  const functional = sections['FUNCTIONAL_IMPACT'];
+  if (functional) {
+    body.innerHTML += `<div class="report-section">
+      <div class="report-section-header"><span class="section-emoji">⚙️</span> Functional Impact</div>
+      <div class="report-body">${typeof marked !== 'undefined' ? marked.parse(stripChartBlocks(functional.content)) : functional.content}</div>
+    </div>`;
+  }
+
+  // ── CROSS-REFERENCES ──
+  const crossRef = sections['CROSS-REFERENCES'] || sections['CROSS_REFERENCES'];
+  if (crossRef) {
+    const content = crossRef.content;
+    // Extract accession-like strings
+    const accessions = [...new Set((content.match(/[A-Z]{1,2}[MP_]\d{6,9}\.\d/g)||[]))];
+    // Extract organism references
+    const orgRefs = [...new Set((content.match(/[A-Z][a-z]+\s[a-z]+\s\[TaxID:\s*\d+\]/g)||[]))];
+    // Extract PubMed terms in backticks
+    const pubmedTerms = [...new Set((content.match(/`([^`]+)`/g)||[]).map(s=>s.replace(/`/g,'')))];
+
+    body.innerHTML += `<div class="report-section">
+      <div class="report-section-header"><span class="section-emoji">🔗</span> Cross-References</div>
+      <div class="report-body">${typeof marked !== 'undefined' ? marked.parse(content) : content}</div>
+      ${accessions.length>0||orgRefs.length>0||pubmedTerms.length>0 ? `<div class="crossref-grid">
+        ${accessions.map(a=>`<span class="crossref-tag accession" onclick="sendQuick('Fetch accession ${a}')" title="Fetch this accession">${a}</span>`).join('')}
+        ${orgRefs.map(o=>`<span class="crossref-tag organism">${o.substring(0,30)}${o.length>30?'…':''}</span>`).join('')}
+        ${pubmedTerms.slice(0,4).map(t=>`<a class="crossref-tag pubmed" href="https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(t)}" target="_blank">PubMed: ${t.substring(0,20)}${t.length>20?'…':''}</a>`).join('')}
+      </div>` : ''}
+    </div>`;
+  }
+
+  // ── NEXT STEPS ──
+  const nextStepsSection = sections['NEXT_STEPS'];
+  if (nextStepsSection) {
+    const steps = extractNextSteps(nextStepsSection.content);
+    if (steps.length > 0) {
+      body.innerHTML += `<div class="report-section">
+        <div class="report-section-header"><span class="section-emoji">➡️</span> Next Steps</div>
+        <div class="next-steps">
+          ${steps.map(s=>`<button class="next-step-btn" onclick="sendQuick(${JSON.stringify(s)})"><span class="next-step-arrow">→</span><span>${escHtml(s)}</span></button>`).join('')}
+        </div>
+      </div>`;
+    }
+  }
+
+  // ── Raw fallback if no structured sections ──
+  if (sections['_RAW']) {
+    body.innerHTML += `<div class="report-body">${typeof marked !== 'undefined' ? marked.parse(sections['_RAW'].content) : sections['_RAW'].content}</div>`;
+  }
+
+  scrollStage();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CHART.JS RENDERER
+// ═══════════════════════════════════════════════════════════════════
+function renderChartBlock(canvasId, chartData) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !window.Chart) return;
+
+  const { chart_type, data, x_key, y_key, color_key, title } = chartData;
+  if (!data || !Array.isArray(data)) return;
+
+  const BASE_COLORS = ['#7EC8E3','#F0A0A0','#A0E0A0','#F0D060','#B0C4DE','#DDA0DD','#98FB98','#F0E68C'];
+  const labels = data.map(d => String(d[x_key] || ''));
+  const values = data.map(d => Number(d[y_key] || 0));
+  const colors = color_key
+    ? data.map(d => d[color_key] || BASE_COLORS[0])
+    : data.map((_, i) => BASE_COLORS[i % BASE_COLORS.length]);
+
+  try {
+    const chart = new Chart(canvas, {
+      type: chart_type === 'scatter' ? 'scatter' : (chart_type === 'line' ? 'line' : 'bar'),
+      data: {
+        labels,
+        datasets: [{
+          label: title || y_key,
+          data: chart_type === 'scatter' ? data.map(d=>({x:d[x_key],y:d[y_key]})) : values,
+          backgroundColor: colors,
+          borderColor: colors.map(c => c + 'CC'),
+          borderWidth: 1,
+          borderRadius: chart_type === 'bar' ? 4 : 0
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { bodyFont: { family: "'DM Mono', monospace", size: 11 } } },
+        scales: {
+          x: { ticks: { font: { family: "'DM Mono', monospace", size: 11 }, color: '#8A8A6A' }, grid: { color: '#C8C8A044' } },
+          y: { ticks: { font: { family: "'DM Mono', monospace", size: 11 }, color: '#8A8A6A' }, grid: { color: '#C8C8A044' } }
+        }
+      }
+    });
+    chartRegistry[canvasId] = chart;
+  } catch(e) { console.warn('Chart render error:', e); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DATA MODULE RENDERERS (NCBI / Analysis)
+// ═══════════════════════════════════════════════════════════════════
+function renderModule(data, type) {
+  const tab = document.getElementById('tab-' + activeTab);
+  if (!tab) return;
+
+  const el = document.createElement('div');
+  const id = 'module-' + Date.now() + '-' + Math.random().toString(36).substr(2,5);
+  el.id = id; el.className = 'module';
+
+  const headers = {
+    gene:        ['badge-gene',        'Gene',        data.symbol||'Gene Record',  data.organism||''],
+    translation: ['badge-translation', 'Translation', 'Translation Report',         (data.dna_length||0)+' bp · '+(data.protein_length||0)+' aa'],
+    mutation:    ['badge-mutation',    'Mutations',   'Mutation Analysis',           (data.total_mutations||0)+' mutations · '+(data.identity_pct||0)+'% identity'],
+    mrna:        ['badge-mrna',        'mRNA',        data.accession||'mRNA Record', data.organism||''],
+    gc:          ['badge-gc',          'GC Analysis', 'GC Analysis',                 (data.length||0)+' bp · '+(data.gc_pct||0)+'% GC'],
+    accession:   ['badge-mrna',        'Accession',   data.accession||'Accession',   data.mol_type||'']
+  };
+
+  const [badgeClass, typeLabel, title, meta] = headers[type] || ['badge-report','Data',type,''];
+  const dataStr = JSON.stringify(data).replace(/"/g,'&quot;');
+
+  el.innerHTML = `<div class="module-header" onclick="toggleModule('${id}');populateInspector(JSON.parse(this.dataset.d),'${type}')" data-d="${dataStr}">
+    <span class="module-type-badge ${badgeClass}">${typeLabel}</span>
+    <span class="module-title">${escHtml(title)}</span>
+    <span class="module-meta">${escHtml(meta)}</span>
+    <span class="module-collapse-btn" id="collapse-${id}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+  </div>
+  <div class="module-body" id="body-${id}">${buildModuleBody(data, type)}</div>`;
+
+  tab.appendChild(el);
+  scrollStage();
+  populateInspector(data, type);
+}
+
+function buildModuleBody(d, type) {
+  const colorSeq = s => (s||'').replace(/[ATGC]/g, c=>`<span class="seq-${c}">${c}</span>`);
+
+  if (type === 'gene') {
+    const rows = [['Symbol',d.symbol],['Full Name',d.full_name],['Gene ID',d.gene_id],['Chromosome',d.chromosome],['Map Location',d.location],['Gene Type',d.type],['Aliases',d.aliases]].filter(r=>r[1]).map(r=>`<div class="gene-row"><span class="gene-row-label">${r[0]}</span><span class="gene-row-value">${escHtml(String(r[1]))}</span></div>`).join('');
+    return `<div style="margin-bottom:12px;">${rows}</div>${d.summary?`<div style="font-size:12.5px;color:var(--text-muted);line-height:1.7;padding:10px 12px;background:var(--bg-pane);border-radius:var(--radius);border-left:3px solid var(--accent);">${escHtml(d.summary.substring(0,400))}${d.summary.length>400?'…':''}</div>`:''}${d.ncbi_url?`<a href="${d.ncbi_url}" target="_blank" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--accent);text-decoration:none;margin-top:10px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg> NCBI Gene ${d.gene_id}</a>`:''}`;
+  }
+
+  if (type === 'translation') {
+    const pHtml = (d.protein||'').split('-').map(aa=>aa==='*'?`<span class="seq-stop">*</span>`:`<span style="color:#E8E8C8;">${aa}</span>`).join('<span style="color:#444;">-</span>');
+    return `<div class="stat-grid" style="margin-bottom:12px;">
+      <div class="stat-card"><div class="stat-value blue">${d.dna_length}</div><div class="stat-label">DNA bp</div></div>
+      <div class="stat-card"><div class="stat-value green">${d.protein_length}</div><div class="stat-label">Amino Acids</div></div>
+      <div class="stat-card"><div class="stat-value amber">${d.gc_content}%</div><div class="stat-label">GC%</div></div>
+      <div class="stat-card"><div class="stat-value ${d.has_stop?'green':'red'}">${d.has_stop?'✓':'✗'}</div><div class="stat-label">Stop</div></div>
+    </div>
+    <div style="margin-top:4px;"><div style="font-size:10px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-faint);margin-bottom:4px;">DNA (first 200 bp)</div>
+    <div class="sequence-viewer">${colorSeq(d.sequence||'')}</div></div>
+    <div style="margin-top:10px;"><div style="font-size:10px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-faint);margin-bottom:4px;">Protein</div>
+    <div class="sequence-viewer">${pHtml}</div></div>`;
+  }
+
+  if (type === 'mutation') {
+    const mutRows = (d.mutations||[]).slice(0,20).map(m=>{
+      const cls=m.type==='deletion'?'mut-del':m.type==='insertion'?'mut-ins':'mut-sub';
+      const label=m.type==='deletion'?'DEL':m.type==='insertion'?'INS':'SUB';
+      return `<tr><td class="${cls}">${label}</td><td>pos.${m.pos}</td><td>${m.ref||'—'}</td><td>${m.alt||m.desc||'—'}</td></tr>`;
+    }).join('');
+    const aaRows = (d.aa_changes||[]).slice(0,10).map(c=>`<tr><td>${c.pos}</td><td style="font-family:var(--font-mono)">${c.ref}</td><td style="font-family:var(--font-mono);color:${c.effect==='stop_gained'?'var(--red)':'var(--accent)'};">${c.alt}</td><td class="${c.effect==='stop_gained'?'mut-stop':'mut-miss'}">${c.effect}</td></tr>`).join('');
+    return `<div class="stat-grid" style="margin-bottom:12px;">
+      <div class="stat-card"><div class="stat-value green">${d.identity_pct}%</div><div class="stat-label">Identity</div></div>
+      <div class="stat-card"><div class="stat-value red">${d.total_mutations}</div><div class="stat-label">Mutations</div></div>
+      <div class="stat-card"><div class="stat-value amber">${d.substitutions}</div><div class="stat-label">Subst.</div></div>
+      <div class="stat-card"><div class="stat-value blue">${d.insertions+d.deletions}</div><div class="stat-label">Indels</div></div>
+    </div>
+    ${mutRows?`<table class="mutation-table"><thead><tr><th>Type</th><th>Position</th><th>Ref</th><th>Alt/Desc</th></tr></thead><tbody>${mutRows}</tbody></table>`:'<div style="font-size:12.5px;color:var(--text-faint);padding:8px 0;">No mutations detected.</div>'}
+    ${aaRows?`<div style="margin-top:12px;"><div style="font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);margin-bottom:6px;">Amino Acid Changes</div><table class="mutation-table"><thead><tr><th>Pos</th><th>Ref AA</th><th>Alt AA</th><th>Effect</th></tr></thead><tbody>${aaRows}</tbody></table></div>`:''}`;
+  }
+
+  if (type === 'mrna' || type === 'accession') {
+    return `<div class="gene-row"><span class="gene-row-label">Accession</span><span class="gene-row-value" style="font-family:var(--font-mono);color:var(--accent);">${escHtml(d.accession||'')}</span></div>
+    <div class="gene-row"><span class="gene-row-label">Definition</span><span class="gene-row-value">${escHtml((d.definition||'').substring(0,120))}</span></div>
+    <div class="gene-row"><span class="gene-row-label">Organism</span><span class="gene-row-value">${escHtml(d.organism||'')}</span></div>
+    <div class="gene-row"><span class="gene-row-label">Length</span><span class="gene-row-value">${d.length} bp</span></div>
+    <div class="gene-row"><span class="gene-row-label">Mol Type</span><span class="gene-row-value">${d.mol_type||'DNA'}</span></div>
+    ${d.exon_count?`<div class="gene-row"><span class="gene-row-label">Exons</span><span class="gene-row-value">${d.exon_count}</span></div>`:''}
+    ${d.sequence?`<div style="margin-top:10px;"><div style="font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);margin-bottom:4px;">Sequence Preview</div><div class="sequence-viewer">${colorSeq(d.sequence.substring(0,300))}</div></div>`:''}`;
+  }
+
+  if (type === 'gc') {
+    const counts=d.counts||{}, total=d.length||1;
+    const bars = Object.entries(counts).map(([b,c])=>`<div class="gc-bar-group"><div style="font-size:10px;color:var(--text-faint);font-family:var(--font-mono);">${Math.round(c/total*100)}%</div><div class="gc-bar gc-bar-${b}" style="height:${Math.round(c/total*60)+4}px;"></div><span class="gc-bar-label">${b}</span></div>`).join('');
+    return `<div class="stat-grid" style="margin-bottom:14px;">
+      <div class="stat-card"><div class="stat-value blue">${d.length}</div><div class="stat-label">Length bp</div></div>
+      <div class="stat-card"><div class="stat-value green">${d.gc_pct}%</div><div class="stat-label">GC %</div></div>
+      <div class="stat-card"><div class="stat-value amber">${d.at_pct}%</div><div class="stat-label">AT %</div></div>
+    </div>
+    <div><div style="font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);margin-bottom:6px;">Base Composition</div>
+    <div class="gc-bar-chart">${bars}</div></div>
+    <div style="margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);margin-bottom:2px;"><span>GC</span><span>${d.gc_pct}%</span></div>
+      <div class="progress-bar-wrap"><div class="progress-bar gc" style="width:${d.gc_pct}%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-faint);margin-top:6px;margin-bottom:2px;"><span>AT</span><span>${d.at_pct}%</span></div>
+      <div class="progress-bar-wrap"><div class="progress-bar at" style="width:${d.at_pct}%"></div></div>
+    </div>`;
+  }
+
+  return '<div style="color:var(--text-faint);font-size:12px;">No renderable data.</div>';
+}
+
+function toggleModule(id) {
+  document.getElementById('body-'+id)?.classList.toggle('collapsed');
+  document.getElementById('collapse-'+id)?.classList.toggle('collapsed');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SESSION ASSET REGISTRY
+// ═══════════════════════════════════════════════════════════════════
+function registerAsset(data, type) {
+  if (type === 'gene' && data.symbol) {
+    if (!sessionAssets.genes.includes(data.symbol)) sessionAssets.genes.push(data.symbol);
+  }
+  if ((type === 'mrna' || type === 'accession') && data.accession) {
+    if (!sessionAssets.accessions.includes(data.accession)) sessionAssets.accessions.push(data.accession);
+  }
+  if (data.organism) sessionAssets.organisms.add(data.organism);
+  renderAssets();
+}
+
+function renderAssets() {
+  const reg = document.getElementById('asset-registry');
+  if (!reg) return;
+  const gBadges = sessionAssets.genes.map(g=>`<span class="asset-badge" onclick="sendQuick('Fetch gene ${g} from ${selectedOrganism}')" title="Re-fetch ${g}">${g}</span>`).join('');
+  const aBadges = sessionAssets.accessions.map(a=>`<span class="asset-badge" onclick="sendQuick('Fetch accession ${a}')" title="Re-fetch ${a}">${a}</span>`).join('');
+  reg.innerHTML = gBadges + aBadges || '<div style="font-size:11px;color:var(--text-faint);padding:4px 10px;">No assets yet</div>';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════════════════════
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const ICONS = { search:'🌐', think:'🧠', canvas:'📐', standard:'' };
+  list.innerHTML = sessionHistory.slice(0,8).map(h=>`
+    <div class="history-item" onclick="document.getElementById('console-input').value=${JSON.stringify(h.msg)};autoResize(document.getElementById('console-input'))">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--text-faint);flex-shrink:0;margin-top:2px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span class="history-item-text">${ICONS[h.mode]||''} ${escHtml(h.msg.substring(0,36))}${h.msg.length>36?'…':''}</span>
+      <span class="history-time">${h.time}</span>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════════════
+function escHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function scrollStage() {
+  setTimeout(()=>{ document.getElementById('stage-content').scrollTop = 9999; }, 60);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2300);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════
+selectOrganism('drosophila');
+renderHistory();
+renderAssets();
+</script>
+</body>
+</html>
