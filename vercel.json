@@ -1,0 +1,46 @@
+{
+  "builds": [
+    {
+      "src": "main.py",
+      "use": "@vercel/python"
+    },
+    {
+      "src": "index.html",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/chat",
+      "dest": "/main.py"
+    },
+    {
+      "src": "/organisms",
+      "dest": "/main.py"
+    },
+    {
+      "src": "/gene/(.*)",
+      "dest": "/main.py"
+    },
+    {
+      "src": "/sequence/(.*)",
+      "dest": "/main.py"
+    },
+    {
+      "src": "/mrna/(.*)",
+      "dest": "/main.py"
+    },
+    {
+      "src": "/analyze/(.*)",
+      "dest": "/main.py"
+    },
+    {
+      "src": "/",
+      "dest": "/index.html"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
+  ]
+}
